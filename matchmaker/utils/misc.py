@@ -15,7 +15,10 @@ import mido
 import numpy as np
 import partitura
 from partitura.score import ScoreLike
-from partitura.utils.music import to_quarter_tempo
+from partitura.utils.music import (
+    performance_notearray_from_score_notearray,
+    to_quarter_tempo,
+)
 
 # Tempo marking to BPM mapping
 # Reference: https://en.wikipedia.org/wiki/Tempo#Basic_tempo_markings
@@ -372,14 +375,19 @@ def get_current_note_bpm(score: ScoreLike, onset_beat: float, tempo: float) -> f
 
 
 def generate_score_audio(score: ScoreLike, bpm: float, samplerate: int):
+    snote_array = score.note_array()
     bpm_array = [
         [onset_beat, get_current_note_bpm(score, onset_beat, bpm)]
-        for onset_beat in score.note_array()["onset_beat"]
+        for onset_beat in snote_array["onset_beat"]
     ]
     bpm_array = np.array(bpm_array)
-    score_audio = partitura.save_wav_fluidsynth(
-        score,
+    # convert to seconds first: partitura shifts score-time onsets of pickup scores
+    pnote_array = performance_notearray_from_score_notearray(
+        snote_array=snote_array,
         bpm=bpm_array,
+    )
+    score_audio = partitura.save_wav_fluidsynth(
+        pnote_array,
         samplerate=samplerate,
     )
 
